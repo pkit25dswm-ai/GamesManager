@@ -1,3 +1,5 @@
+using GamesLibrary.Algorithms;
+using GamesLibrary.Interfaces;
 using GamesLibrary.Models;
 using GamesLibrary.Services;
 
@@ -9,6 +11,9 @@ namespace GamesLibrary.UI;
 public sealed class ConsoleMenu
 {
     private readonly GameLibraryService _libraryService;
+    private readonly GameSearchService _searchService;
+    private readonly ISortStrategy<Game> _manualSortStrategy;
+    private readonly ISortStrategy<Game> _builtInSortStrategy;
     private readonly InputValidator _validator;
     private readonly TextWriter _output;
 
@@ -18,11 +23,17 @@ public sealed class ConsoleMenu
     public ConsoleMenu(
         GameLibraryService libraryService,
         InputValidator? validator = null,
-        TextWriter? output = null)
+        TextWriter? output = null,
+        GameSearchService? searchService = null,
+        ISortStrategy<Game>? manualSortStrategy = null,
+        ISortStrategy<Game>? builtInSortStrategy = null)
     {
         _libraryService = libraryService ?? throw new ArgumentNullException(nameof(libraryService));
         _output = output ?? Console.Out;
         _validator = validator ?? new InputValidator(Console.In, _output);
+        _manualSortStrategy = manualSortStrategy ?? new ManualMergeSortStrategy<Game>();
+        _builtInSortStrategy = builtInSortStrategy ?? new BuiltInSortStrategy<Game>();
+        _searchService = searchService ?? new GameSearchService(_manualSortStrategy);
     }
 
     /// <summary>
@@ -36,7 +47,7 @@ public sealed class ConsoleMenu
         while (running)
         {
             PrintMainMenu();
-            int choice = _validator.ReadIntInRange("Choose an option", 0, 9);
+            int choice = _validator.ReadIntInRange("Choose an option", 0, 11);
             _output.WriteLine();
 
             try
@@ -70,6 +81,12 @@ public sealed class ConsoleMenu
                     case 9:
                         HandleViewStatistics();
                         break;
+                    case 10:
+                        HandleSearchGames();
+                        break;
+                    case 11:
+                        HandleSortGames();
+                        break;
                     case 0:
                         running = false;
                         _output.WriteLine("Thank you for using Games Library Management System. Goodbye!");
@@ -96,6 +113,8 @@ public sealed class ConsoleMenu
         _output.WriteLine("  7. Mark Game as Completed");
         _output.WriteLine("  8. Delete Game");
         _output.WriteLine("  9. View Library Statistics");
+        _output.WriteLine(" 10. Search Games (Linear / Binary)");
+        _output.WriteLine(" 11. Sort Games (Merge Sort / Built-in)");
         _output.WriteLine("  0. Exit");
         _output.WriteLine("------------------------------------------------------------");
     }
@@ -228,5 +247,101 @@ public sealed class ConsoleMenu
         _output.WriteLine($"  Average Rating       : {stats.AverageRating:F2} / 10");
         _output.WriteLine($"  Total Purchase Value : ${stats.TotalPurchaseValue:F2}");
         _output.WriteLine($"  Total Est. Value     : ${stats.TotalEstimatedValue:F2}");
+    }
+
+    private void HandleSearchGames()
+    {
+        var games = _libraryService.GetAllGames();
+        if (games.Count == 0)
+        {
+            _output.WriteLine("  (Your library is currently empty.)");
+            return;
+        }
+
+        _output.WriteLine("--- Search Games ---");
+        _output.WriteLine("  1. Linear Search by Title Keyword");
+        _output.WriteLine("  2. Linear Search by Genre");
+        _output.WriteLine("  3. Binary Search by Exact Title");
+        int mode = _validator.ReadIntInRange("Select search mode", 1, 3);
+
+        if (mode == 1)
+        {
+            string keyword = _validator.ReadNonEmptyString("Enter title keyword");
+            var matches = _searchService.SearchByTitleContains(games, keyword);
+            PrintSearchResults(matches);
+        }
+        else if (mode == 2)
+        {
+            var genre = _validator.ReadEnum<GameGenre>("Select Genre");
+            var matches = _searchService.SearchByGenre(games, genre);
+            PrintSearchResults(matches);
+        }
+        else
+        {
+            string exactTitle = _validator.ReadNonEmptyString("Enter exact game title");
+            var match = _searchService.BinarySearchByExactTitle(games, exactTitle);
+            if (match is null)
+            {
+                _output.WriteLine($"  [!] No exact match found for '{exactTitle}'.");
+            }
+            else
+            {
+                _output.WriteLine($"  [+] Match: {match.GetSummary()}");
+            }
+        }
+    }
+
+    private void PrintSearchResults(IReadOnlyList<Game> matches)
+    {
+        _output.WriteLine($"--- Search Results ({matches.Count}) ---");
+        if (matches.Count == 0)
+        {
+            _output.WriteLine("  (No matching games found.)");
+            return;
+        }
+
+        foreach (var game in matches)
+        {
+            _output.WriteLine($"  {game.GetSummary()}");
+        }
+    }
+
+    private void HandleSortGames()
+    {
+        var games = _libraryService.GetAllGames();
+        if (games.Count == 0)
+        {
+            _output.WriteLine("  (Your library is currently empty.)");
+            return;
+        }
+
+        _output.WriteLine("--- Sort Games (Strategy Pattern) ---");
+        _output.WriteLine($"  1. {_manualSortStrategy.Name}");
+        _output.WriteLine($"  2. {_builtInSortStrategy.Name}");
+        int strategyChoice = _validator.ReadIntInRange("Select sort strategy", 1, 2);
+        ISortStrategy<Game> strategy = strategyChoice == 1 ? _manualSortStrategy : _builtInSortStrategy;
+
+        _output.WriteLine("Sort by:");
+        _output.WriteLine("  1. Title (A-Z)");
+        _output.WriteLine("  2. Rating (High-Low)");
+        _output.WriteLine("  3. Release Year (Newest-Oldest)");
+        _output.WriteLine("  4. Price (Low-High)");
+        int fieldChoice = _validator.ReadIntInRange("Select sort field", 1, 4);
+
+        Comparison<Game> comparison = fieldChoice switch
+        {
+            1 => (a, b) => string.Compare(a.Title, b.Title, StringComparison.OrdinalIgnoreCase),
+            2 => (a, b) => b.Rating.CompareTo(a.Rating),
+            3 => (a, b) => b.ReleaseYear.CompareTo(a.ReleaseYear),
+            4 => (a, b) => a.Price.CompareTo(b.Price),
+            _ => (a, b) => string.Compare(a.Title, b.Title, StringComparison.OrdinalIgnoreCase)
+        };
+
+        var sorted = strategy.Sort(games, comparison);
+        _output.WriteLine($"--- Sorted Catalog ({strategy.Name}) ---");
+        foreach (var game in sorted)
+        {
+            _output.WriteLine($"  {game.GetSummary()}");
+        }
     }
 }
