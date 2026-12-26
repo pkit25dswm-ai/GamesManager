@@ -1,6 +1,7 @@
 using GamesLibrary.Algorithms;
 using GamesLibrary.Interfaces;
 using GamesLibrary.Models;
+using GamesLibrary.Persistence;
 using GamesLibrary.Services;
 
 namespace GamesLibrary.UI;
@@ -14,6 +15,11 @@ public sealed class ConsoleMenu
     private readonly GameSearchService _searchService;
     private readonly ISortStrategy<Game> _manualSortStrategy;
     private readonly ISortStrategy<Game> _builtInSortStrategy;
+    private readonly IPersistenceService<Game>? _persistenceService;
+    private readonly IActivityLogger? _logger;
+    private readonly CsvReportExporter? _csvExporter;
+    private readonly string _dataFilePath;
+    private readonly string _csvExportPath;
     private readonly InputValidator _validator;
     private readonly TextWriter _output;
 
@@ -26,7 +32,12 @@ public sealed class ConsoleMenu
         TextWriter? output = null,
         GameSearchService? searchService = null,
         ISortStrategy<Game>? manualSortStrategy = null,
-        ISortStrategy<Game>? builtInSortStrategy = null)
+        ISortStrategy<Game>? builtInSortStrategy = null,
+        IPersistenceService<Game>? persistenceService = null,
+        IActivityLogger? logger = null,
+        CsvReportExporter? csvExporter = null,
+        string? dataFilePath = null,
+        string? csvExportPath = null)
     {
         _libraryService = libraryService ?? throw new ArgumentNullException(nameof(libraryService));
         _output = output ?? Console.Out;
@@ -34,6 +45,11 @@ public sealed class ConsoleMenu
         _manualSortStrategy = manualSortStrategy ?? new ManualMergeSortStrategy<Game>();
         _builtInSortStrategy = builtInSortStrategy ?? new BuiltInSortStrategy<Game>();
         _searchService = searchService ?? new GameSearchService(_manualSortStrategy);
+        _persistenceService = persistenceService;
+        _logger = logger;
+        _csvExporter = csvExporter;
+        _dataFilePath = dataFilePath ?? Path.Combine("Data", "games.json");
+        _csvExportPath = csvExportPath ?? Path.Combine("Data", "games_report.csv");
     }
 
     /// <summary>
@@ -47,7 +63,7 @@ public sealed class ConsoleMenu
         while (running)
         {
             PrintMainMenu();
-            int choice = _validator.ReadIntInRange("Choose an option", 0, 11);
+            int choice = _validator.ReadIntInRange("Choose an option", 0, 14);
             _output.WriteLine();
 
             try
@@ -56,9 +72,11 @@ public sealed class ConsoleMenu
                 {
                     case 1:
                         HandleAddDigitalGame();
+                        AutoSaveIfEnabled();
                         break;
                     case 2:
                         HandleAddPhysicalGame();
+                        AutoSaveIfEnabled();
                         break;
                     case 3:
                         HandleViewAllGames();
@@ -68,15 +86,19 @@ public sealed class ConsoleMenu
                         break;
                     case 5:
                         HandleUpdateGame();
+                        AutoSaveIfEnabled();
                         break;
                     case 6:
                         HandleLogPlaytime();
+                        AutoSaveIfEnabled();
                         break;
                     case 7:
                         HandleMarkCompleted();
+                        AutoSaveIfEnabled();
                         break;
                     case 8:
                         HandleDeleteGame();
+                        AutoSaveIfEnabled();
                         break;
                     case 9:
                         HandleViewStatistics();
@@ -87,7 +109,17 @@ public sealed class ConsoleMenu
                     case 11:
                         HandleSortGames();
                         break;
+                    case 12:
+                        HandleSaveJson();
+                        break;
+                    case 13:
+                        HandleExportCsv();
+                        break;
+                    case 14:
+                        HandleViewLogs();
+                        break;
                     case 0:
+                        AutoSaveIfEnabled();
                         running = false;
                         _output.WriteLine("Thank you for using Games Library Management System. Goodbye!");
                         break;
@@ -115,6 +147,9 @@ public sealed class ConsoleMenu
         _output.WriteLine("  9. View Library Statistics");
         _output.WriteLine(" 10. Search Games (Linear / Binary)");
         _output.WriteLine(" 11. Sort Games (Merge Sort / Built-in)");
+        _output.WriteLine(" 12. Save Library to JSON");
+        _output.WriteLine(" 13. Export Catalog to CSV");
+        _output.WriteLine(" 14. View Activity Logs");
         _output.WriteLine("  0. Exit");
         _output.WriteLine("------------------------------------------------------------");
     }
@@ -342,6 +377,63 @@ public sealed class ConsoleMenu
         foreach (var game in sorted)
         {
             _output.WriteLine($"  {game.GetSummary()}");
+        }
+    }
+
+    private void AutoSaveIfEnabled()
+    {
+        if (_persistenceService is null)
+        {
+            return;
+        }
+
+        _persistenceService.Save(_libraryService.GetAllGames(), _dataFilePath);
+    }
+
+    private void HandleSaveJson()
+    {
+        if (_persistenceService is null)
+        {
+            _output.WriteLine("  [!] JSON persistence service is not configured.");
+            return;
+        }
+
+        var games = _libraryService.GetAllGames();
+        _persistenceService.Save(games, _dataFilePath);
+        _output.WriteLine($"  [+] Saved {games.Count} game(s) to '{_dataFilePath}'.");
+    }
+
+    private void HandleExportCsv()
+    {
+        if (_csvExporter is null)
+        {
+            _output.WriteLine("  [!] CSV exporter is not configured.");
+            return;
+        }
+
+        int count = _csvExporter.ExportGames(_libraryService.GetAllGames(), _csvExportPath);
+        _output.WriteLine($"  [+] Exported {count} game(s) to '{_csvExportPath}'.");
+    }
+
+    private void HandleViewLogs()
+    {
+        if (_logger is null)
+        {
+            _output.WriteLine("  [!] Activity logger is not configured.");
+            return;
+        }
+
+        var logs = _logger.ReadLogs();
+        _output.WriteLine($"--- Activity Logs ({logs.Count} entries) ---");
+        if (logs.Count == 0)
+        {
+            _output.WriteLine("  (No log entries recorded yet.)");
+            return;
+        }
+
+        foreach (string line in logs.TakeLast(20))
+        {
+            _output.WriteLine($"  {line}");
         }
     }
 }
