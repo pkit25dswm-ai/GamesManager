@@ -13,7 +13,6 @@ public sealed class DigitalGame : Game
     /// <summary>
     /// Initializes a new <see cref="DigitalGame"/> instance.
     /// </summary>
-    [JsonConstructor]
     public DigitalGame(
         string id,
         string title,
@@ -33,6 +32,25 @@ public sealed class DigitalGame : Game
         Storefront = storefront;
         FileSizeGb = fileSizeGb;
         HasDrm = hasDrm;
+    }
+
+    [JsonConstructor]
+    private DigitalGame(
+        string id,
+        string title,
+        GameGenre genre,
+        GamePlatform platform,
+        int releaseYear,
+        double rating,
+        decimal price,
+        string storefront,
+        double fileSizeGb,
+        bool hasDrm,
+        double playTimeHours,
+        CompletionStatus status,
+        DateTime dateAdded)
+        : this(id, title, genre, platform, releaseYear, rating, price, storefront, fileSizeGb, hasDrm, playTimeHours, status, dateAdded == default ? null : dateAdded)
+    {
     }
 
     /// <summary>

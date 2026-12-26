@@ -12,7 +12,6 @@ public sealed class PhysicalGame : Game
     /// <summary>
     /// Initializes a new <see cref="PhysicalGame"/> instance.
     /// </summary>
-    [JsonConstructor]
     public PhysicalGame(
         string id,
         string title,
@@ -32,6 +31,25 @@ public sealed class PhysicalGame : Game
         Condition = condition;
         IncludesOriginalCase = includesOriginalCase;
         StorageLocation = storageLocation;
+    }
+
+    [JsonConstructor]
+    private PhysicalGame(
+        string id,
+        string title,
+        GameGenre genre,
+        GamePlatform platform,
+        int releaseYear,
+        double rating,
+        decimal price,
+        PhysicalCondition condition,
+        bool includesOriginalCase,
+        string storageLocation,
+        double playTimeHours,
+        CompletionStatus status,
+        DateTime dateAdded)
+        : this(id, title, genre, platform, releaseYear, rating, price, condition, includesOriginalCase, storageLocation, playTimeHours, status, dateAdded == default ? null : dateAdded)
+    {
     }
 
     /// <summary>
