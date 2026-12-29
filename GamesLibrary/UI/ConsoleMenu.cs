@@ -134,24 +134,22 @@ public sealed class ConsoleMenu
 
     private void PrintMainMenu()
     {
+        int count = _libraryService.GetAllGames().Count;
         _output.WriteLine();
-        _output.WriteLine("------------------------ MAIN MENU -------------------------");
-        _output.WriteLine("  1. Add Digital Game");
-        _output.WriteLine("  2. Add Physical Game");
-        _output.WriteLine("  3. View All Games");
-        _output.WriteLine("  4. View Game Details by ID");
-        _output.WriteLine("  5. Update Game Details");
-        _output.WriteLine("  6. Log Playtime");
-        _output.WriteLine("  7. Mark Game as Completed");
-        _output.WriteLine("  8. Delete Game");
-        _output.WriteLine("  9. View Library Statistics");
-        _output.WriteLine(" 10. Search Games (Linear / Binary)");
-        _output.WriteLine(" 11. Sort Games (Merge Sort / Built-in)");
-        _output.WriteLine(" 12. Save Library to JSON");
-        _output.WriteLine(" 13. Export Catalog to CSV");
-        _output.WriteLine(" 14. View Activity Logs");
-        _output.WriteLine("  0. Exit");
-        _output.WriteLine("------------------------------------------------------------");
+        _output.WriteLine("================================================================================");
+        _output.WriteLine($"  MAIN MENU  |  Games in Library: {count,-42}");
+        _output.WriteLine("================================================================================");
+        _output.WriteLine("  [Library CRUD & Workflows]             [Search, Sort & Files]");
+        _output.WriteLine("   1. Add Digital Game                   10. Search Games (Linear / Binary)");
+        _output.WriteLine("   2. Add Physical Game                  11. Sort Games (Merge Sort / Built-in)");
+        _output.WriteLine("   3. View All Games                     12. Save Library to JSON");
+        _output.WriteLine("   4. View Game Details by ID            13. Export Catalog to CSV");
+        _output.WriteLine("   5. Update Game Details                14. View Activity Logs");
+        _output.WriteLine("   6. Log Playtime                        0. Save & Exit");
+        _output.WriteLine("   7. Mark Game as Completed");
+        _output.WriteLine("   8. Delete Game");
+        _output.WriteLine("   9. View Library Statistics");
+        _output.WriteLine("--------------------------------------------------------------------------------");
     }
 
     private void HandleAddDigitalGame()
@@ -202,9 +200,18 @@ public sealed class ConsoleMenu
             return;
         }
 
-        foreach (var game in games)
+        PrintGamesTable(games);
+    }
+
+    private void PrintGamesTable(IReadOnlyList<Game> games)
+    {
+        _output.WriteLine("  ID     | Title                      | Format   | Genre     | Platform       | Year | Rating | Hours  | Status    | Est.Val");
+        _output.WriteLine("  -------+----------------------------+----------+-----------+----------------+------+--------+--------+-----------+--------");
+        foreach (var g in games)
         {
-            _output.WriteLine($"  {game.GetSummary()}");
+            string title = g.Title.Length > 26 ? g.Title[..23] + "..." : g.Title;
+            _output.WriteLine(
+                $"  {g.Id,-6} | {title,-26} | {g.FormatType,-8} | {g.Genre,-9} | {g.Platform,-14} | {g.ReleaseYear,4} | {g.Rating,6:F1} | {g.PlayTimeHours,5:F1}h | {g.Status,-9} | ${g.CalculateEstimatedValue(),6:F2}");
         }
     }
 

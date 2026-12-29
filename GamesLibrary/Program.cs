@@ -24,6 +24,12 @@ idGenerator.SyncWithExisting(loadedGames.Select(g => g.Id));
 var factory = new GameFactory(idGenerator);
 var libraryService = new GameLibraryService(repository, factory, logger);
 
+// Seed 6 realistic sample games on first launch when no saved data file exists
+if (!File.Exists(jsonPath))
+{
+    SampleDataSeeder.SeedIfEmpty(libraryService, persistence, jsonPath);
+}
+
 var manualSort = new ManualMergeSortStrategy<Game>();
 var builtInSort = new BuiltInSortStrategy<Game>();
 var searchService = new GameSearchService(manualSort);
