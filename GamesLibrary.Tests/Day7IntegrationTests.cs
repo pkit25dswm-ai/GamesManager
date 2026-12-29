@@ -135,4 +135,18 @@ public class Day7IntegrationTests : IDisposable
         Assert.True(File.Exists(csvPath));
         Assert.True(File.Exists(logPath));
     }
+
+    [Fact]
+    public void SampleDataSeeder_SeedsSixGamesWhenEmpty_AndSkipsWhenPopulated()
+    {
+        var repo = new InMemoryGameRepository();
+        var service = new GameLibraryService(repo, new GameFactory(new IdGenerator()));
+
+        int seededFirst = SampleDataSeeder.SeedIfEmpty(service);
+        int seededSecond = SampleDataSeeder.SeedIfEmpty(service);
+
+        Assert.Equal(6, seededFirst);
+        Assert.Equal(0, seededSecond);
+        Assert.Equal(6, service.GetAllGames().Count);
+    }
 }
